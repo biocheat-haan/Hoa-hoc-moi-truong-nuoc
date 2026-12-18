@@ -40,6 +40,8 @@
   let activeFormulaGroup = 'ALL';
   let formulaQuery = '';
   let mockSession = null;
+  let tocMobileOpen = false;
+  let exListMobileOpen = false;
 
   const $ = (sel, root) => (root || document).querySelector(sel);
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
@@ -123,10 +125,19 @@
     $('#overallFill').style.width = `${st.pct}%`;
   }
 
-  function closeSidebar() {
-    $('#sidebar').classList.remove('open');
-    $('#sidebarOverlay').classList.remove('open');
+  function setSidebarOpen(open) {
+    const sb = $('#sidebar');
+    const ov = $('#sidebarOverlay');
+    const btn = $('#menuToggleBtn');
+    if (sb) sb.classList.toggle('open', open);
+    if (ov) ov.classList.toggle('open', open);
+    if (btn) {
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.setAttribute('aria-label', open ? 'Đóng mục lục' : 'Mở mục lục');
+    }
+    document.body.classList.toggle('drawer-open', open);
   }
+  function closeSidebar() { setSidebarOpen(false); }
 
   function switchView(viewId) {
     currentView = viewId;
@@ -325,24 +336,40 @@
     let lesson = mod.lessons.find(l => l.id === activeLessonId);
     if (!lesson) { lesson = mod.lessons[0]; activeLessonId = lesson.id; }
 
-    // Render left sticky TOC
+    // Render left sticky TOC (collapsible on tablet/mobile <= 1080px)
     const doneMod = mod.lessons.filter(l => state.lessonsDone[l.id]).length;
-    $('#theoryToc').innerHTML = `
-      <div class="toc-header">
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span style="font-size:1.15rem">${mod.icon}</span>
-          <strong style="color:var(--navy);font-size:0.93rem">${mod.short} (${doneMod}/${mod.lessons.length})</strong>
+    const tocEl = $('#theoryToc');
+    tocEl.classList.toggle('is-open', tocMobileOpen);
+    tocEl.innerHTML = `
+      <button type="button" class="toc-header-btn" id="tocToggleBtn" aria-expanded="${tocMobileOpen ? 'true' : 'false'}">
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:1.1rem">${mod.icon}</span>
+            <strong style="color:var(--navy);font-size:0.93rem">${mod.short} (${doneMod}/${mod.lessons.length})</strong>
+          </div>
+          <div class="toc-source">${mod.source}</div>
+          <div class="toc-current-sub">Đang đọc: Bài ${lesson.num} · ${lesson.title}</div>
         </div>
-        <div class="toc-source">${mod.source}</div>
-      </div>
-      ${mod.lessons.map(l => `
-        <button class="toc-item ${l.id === lesson.id ? 'active' : ''} ${state.lessonsDone[l.id] ? 'done' : ''}" data-lid="${l.id}">
-          <span class="toc-num">${l.num}</span>
-          <span style="flex:1;line-height:1.35">${l.title}</span>
-          <span class="toc-dot" title="${state.lessonsDone[l.id] ? 'Đã hiểu' : 'Chưa đánh dấu'}"></span>
-        </button>`).join('')}`;
+        <span class="toc-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="toc-list">
+        ${mod.lessons.map(l => `
+          <button class="toc-item ${l.id === lesson.id ? 'active' : ''} ${state.lessonsDone[l.id] ? 'done' : ''}" data-lid="${l.id}">
+            <span class="toc-num">${l.num}</span>
+            <span style="flex:1;line-height:1.35">${l.title}</span>
+            <span class="toc-dot" title="${state.lessonsDone[l.id] ? 'Đã hiểu' : 'Chưa đánh dấu'}"></span>
+          </button>`).join('')}
+      </div>`;
+    const tocToggle = $('#tocToggleBtn');
+    if (tocToggle) tocToggle.addEventListener('click', () => {
+      if (window.innerWidth > 1080) return;
+      tocMobileOpen = !tocMobileOpen;
+      tocEl.classList.toggle('is-open', tocMobileOpen);
+      tocToggle.setAttribute('aria-expanded', tocMobileOpen ? 'true' : 'false');
+    });
     $$('.toc-item').forEach(b => b.addEventListener('click', () => {
       activeLessonId = b.dataset.lid;
+      tocMobileOpen = false;
       renderTheory();
       $('#theoryArticle').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }));
@@ -552,22 +579,39 @@
       map[t.group].items.push(t);
     });
 
-    $('#exerciseList').innerHTML = groups.map(g => `
-      <div class="ex-group-label">${g.label}</div>
-      ${g.items.map(t => `
-        <button class="ex-item-btn ${t.id === activeExId ? 'active' : ''}" data-exid="${t.id}">
-          <span class="ex-code">${t.code}</span>
-          <span>${t.title}</span>
-          ${state.exSolved[t.id] ? '<span class="ex-check">✓</span>' : ''}
-        </button>`).join('')}`).join('');
+    const tpl = window.EXERCISE_TEMPLATES.find(e => e.id === activeExId) || window.EXERCISE_TEMPLATES[0];
+    const exListEl = $('#exerciseList');
+    exListEl.classList.toggle('is-open', exListMobileOpen);
+    exListEl.innerHTML = `
+      <button type="button" class="ex-list-header-btn" id="exListToggleBtn" aria-expanded="${exListMobileOpen ? 'true' : 'false'}">
+        <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">📋 Chọn dạng bài · <span style="color:var(--accent)">${tpl.code}</span></span>
+        <span class="toc-chevron" aria-hidden="true">▾</span>
+      </button>
+      <div class="ex-list-body">
+        ${groups.map(g => `
+          <div class="ex-group-label">${g.label}</div>
+          ${g.items.map(t => `
+            <button class="ex-item-btn ${t.id === activeExId ? 'active' : ''}" data-exid="${t.id}">
+              <span class="ex-code">${t.code}</span>
+              <span>${t.title}</span>
+              ${state.exSolved[t.id] ? '<span class="ex-check">✓</span>' : ''}
+            </button>`).join('')}`).join('')}
+      </div>`;
+
+    const exToggle = $('#exListToggleBtn');
+    if (exToggle) exToggle.addEventListener('click', () => {
+      exListMobileOpen = !exListMobileOpen;
+      exListEl.classList.toggle('is-open', exListMobileOpen);
+      exToggle.setAttribute('aria-expanded', exListMobileOpen ? 'true' : 'false');
+    });
 
     $$('[data-exid]').forEach(b => b.addEventListener('click', () => {
       activeExId = b.dataset.exid;
+      exListMobileOpen = false;
       buildActiveExercise('orig');
       renderExercises();
     }));
 
-    const tpl = window.EXERCISE_TEMPLATES.find(e => e.id === activeExId);
     const inst = activeExInstance;
 
     $('#exerciseWorkspace').innerHTML = `
@@ -949,11 +993,50 @@
 
     $$('.nav-item').forEach(b => b.addEventListener('click', () => switchView(b.dataset.view)));
     $$('[data-goto]').forEach(b => b.addEventListener('click', () => switchView(b.dataset.goto)));
-    $('#menuToggleBtn').addEventListener('click', () => { $('#sidebar').classList.toggle('open'); $('#sidebarOverlay').classList.toggle('open'); });
+    $('#menuToggleBtn').addEventListener('click', () => {
+      const isOpen = $('#sidebar').classList.contains('open');
+      setSidebarOpen(!isOpen);
+    });
+    const sbClose = $('#sidebarCloseBtn');
+    if (sbClose) sbClose.addEventListener('click', closeSidebar);
     $('#sidebarOverlay').addEventListener('click', closeSidebar);
-    $('#mobileExamBtn').addEventListener('click', () => switchView('mock'));
+    const topExam = $('#topbarExamBtn');
+    if (topExam) topExam.addEventListener('click', () => switchView('mock'));
     $('#themeToggleBtn').addEventListener('click', toggleTheme);
-    $('#mobileThemeBtn').addEventListener('click', toggleTheme);
+    const topTheme = $('#topbarThemeBtn');
+    if (topTheme) topTheme.addEventListener('click', toggleTheme);
+
+    // Swipe-left to close sidebar drawer on touch devices
+    let sbTouchX = 0, sbTouchY = 0;
+    const sbEl = $('#sidebar');
+    if (sbEl) {
+      sbEl.addEventListener('touchstart', e => {
+        if (e.touches && e.touches.length === 1) {
+          sbTouchX = e.touches[0].clientX; sbTouchY = e.touches[0].clientY;
+        }
+      }, { passive: true });
+      sbEl.addEventListener('touchend', e => {
+        if (!sbEl.classList.contains('open') || !e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - sbTouchX;
+        const dy = e.changedTouches[0].clientY - sbTouchY;
+        if (dx < -60 && Math.abs(dy) < 55) closeSidebar();
+      }, { passive: true });
+    }
+
+    // Re-fit mind map on viewport width change (e.g. phone rotation / window resize)
+    let lastWinW = window.innerWidth;
+    let resizeTimer = null;
+    window.addEventListener('resize', () => {
+      if (window.innerWidth === lastWinW) return;
+      lastWinW = window.innerWidth;
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => {
+        if (currentView === 'mindmaps') {
+          const fitBtn = $('#mmFitBtn');
+          if (fitBtn) fitBtn.click();
+        }
+      }, 180);
+    });
 
     $('#theorySearch').addEventListener('input', e => { theoryQuery = e.target.value; renderTheory(); });
     $('#fcStatusFilter').addEventListener('change', e => { activeFcStatus = e.target.value; rebuildFcDeck(false); renderFlashcards(); });
@@ -998,7 +1081,11 @@
     if (lb) lb.addEventListener('click', e => { if (e.target === lb) closeLightbox(); });
 
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && lb && lb.classList.contains('open')) { closeLightbox(); return; }
+      if (e.key === 'Escape') {
+        if (lb && lb.classList.contains('open')) { closeLightbox(); return; }
+        const sb = $('#sidebar');
+        if (sb && sb.classList.contains('open')) { closeSidebar(); return; }
+      }
       if (currentView !== 'flashcards') return;
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (e.code === 'Space') { e.preventDefault(); setFcFlipped(!fcRevealed); }

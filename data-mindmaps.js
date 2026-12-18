@@ -588,6 +588,7 @@
           const ty = p.y + p.h / 2;
           toggleBtn = `
             <g class="mm-toggle" data-tid="${n.id}" style="cursor:pointer">
+              <circle cx="${tx}" cy="${ty}" r="15" fill="transparent"/>
               <circle cx="${tx}" cy="${ty}" r="8.5" fill="#fff" stroke="${n._color}" stroke-width="2"/>
               <text x="${tx}" y="${ty + 3.5}" text-anchor="middle" font-size="10.5" font-weight="800" fill="${n._color}">${isCol ? n.children.length : '−'}</text>
             </g>`;
@@ -664,7 +665,7 @@
       const vh = viewport.clientHeight || 520;
       const sw = parseFloat(svg.getAttribute('width'));
       const sh = parseFloat(svg.getAttribute('height'));
-      zoom = Math.min(1.08, Math.max(0.45, Math.min((vw - 24) / sw, (vh - 24) / sh)));
+      zoom = Math.min(1.08, Math.max(0.28, Math.min((vw - 24) / sw, (vh - 24) / sh)));
       panX = Math.max(0, (vw - sw * zoom) / 2);
       panY = Math.max(0, (vh - sh * zoom) / 2);
       applyTransform();
@@ -704,8 +705,8 @@
       (mm.root.children || []).forEach(c => { collapsed[c.id] = true; });
       draw(); setTimeout(fitView, 10);
     });
-    container.querySelector('#mmZoomIn').addEventListener('click', () => { zoom = Math.min(1.8, zoom + 0.12); applyTransform(); });
-    container.querySelector('#mmZoomOut').addEventListener('click', () => { zoom = Math.max(0.4, zoom - 0.12); applyTransform(); });
+    container.querySelector('#mmZoomIn').addEventListener('click', () => { zoom = Math.min(2.0, zoom + 0.12); applyTransform(); });
+    container.querySelector('#mmZoomOut').addEventListener('click', () => { zoom = Math.max(0.25, zoom - 0.12); applyTransform(); });
     container.querySelector('#mmFitBtn').addEventListener('click', fitView);
 
     // Drag to pan (scoped to viewport to avoid leaked global listeners)
@@ -727,9 +728,65 @@
     viewport.addEventListener('mouseleave', stopDrag);
     viewport.addEventListener('wheel', (e) => {
       e.preventDefault();
-      zoom = Math.min(1.8, Math.max(0.4, zoom + (e.deltaY < 0 ? 0.08 : -0.08)));
+      zoom = Math.min(2.0, Math.max(0.25, zoom + (e.deltaY < 0 ? 0.08 : -0.08)));
       applyTransform();
     }, { passive: false });
+
+    // Touch drag-to-pan (1 finger) & pinch-to-zoom (2 fingers)
+    let pinchDist = 0, pinchZoom = 1, pinchMidX = 0, pinchMidY = 0;
+    let pinchPanX = 0, pinchPanY = 0;
+    function touchDist(t1, t2) {
+      const dx = t1.clientX - t2.clientX, dy = t1.clientY - t2.clientY;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+    viewport.addEventListener('touchstart', (e) => {
+      if (!e.touches) return;
+      if (e.touches.length === 1) {
+        if (e.target.closest && e.target.closest('.mm-toggle')) return;
+        const t = e.touches[0];
+        dragging = true; wasDragged = false;
+        ox = t.clientX; oy = t.clientY;
+        sx = t.clientX - panX; sy = t.clientY - panY;
+        viewport.classList.add('grabbing');
+      } else if (e.touches.length === 2) {
+        dragging = false; wasDragged = true;
+        const rect = viewport.getBoundingClientRect();
+        pinchDist = touchDist(e.touches[0], e.touches[1]) || 1;
+        pinchZoom = zoom;
+        pinchMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+        pinchMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+        pinchPanX = panX; pinchPanY = panY;
+        viewport.classList.add('grabbing');
+      }
+    }, { passive: true });
+    viewport.addEventListener('touchmove', (e) => {
+      if (!e.touches) return;
+      if (e.touches.length === 1 && dragging) {
+        const t = e.touches[0];
+        if (Math.abs(t.clientX - ox) > 5 || Math.abs(t.clientY - oy) > 5) wasDragged = true;
+        panX = t.clientX - sx; panY = t.clientY - sy;
+        applyTransform();
+        e.preventDefault();
+      } else if (e.touches.length === 2 && pinchDist > 0) {
+        const rect = viewport.getBoundingClientRect();
+        const dist = touchDist(e.touches[0], e.touches[1]);
+        const nextZoom = Math.min(2.2, Math.max(0.25, pinchZoom * (dist / pinchDist)));
+        const curMidX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+        const curMidY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+        const ratio = nextZoom / pinchZoom;
+        panX = curMidX - (pinchMidX - pinchPanX) * ratio;
+        panY = curMidY - (pinchMidY - pinchPanY) * ratio;
+        zoom = nextZoom;
+        applyTransform();
+        e.preventDefault();
+      }
+    }, { passive: false });
+    const stopTouch = () => {
+      dragging = false; pinchDist = 0;
+      viewport.classList.remove('grabbing');
+    };
+    viewport.addEventListener('touchend', stopTouch);
+    viewport.addEventListener('touchcancel', stopTouch);
 
     draw();
     setTimeout(fitView, 20);

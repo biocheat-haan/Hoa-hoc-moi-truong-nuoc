@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>AquaChem Atlas — Ôn thi vấn đáp Hóa học Môi trường Nước</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,18 +11,20 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Mobile top header -->
-    <header class="mobile-header no-print">
-      <button id="menuToggleBtn" class="icon-btn" aria-label="Mở menu">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-      </button>
-      <div class="mobile-brand">
-        <span class="mobile-dot"></span>
-        <span>AquaChem Atlas</span>
+    <!-- Persistent top header bar (all screen sizes, matches collapsible drawer) -->
+    <header id="appTopbar" class="app-topbar no-print">
+      <div class="topbar-left">
+        <button id="menuToggleBtn" class="menu-toggle-btn" aria-label="Mở mục lục" aria-controls="sidebar" aria-expanded="false" title="Mở / đóng mục lục">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3.5" y1="6.5" x2="20.5" y2="6.5"/><line x1="3.5" y1="12" x2="20.5" y2="12"/><line x1="3.5" y1="17.5" x2="20.5" y2="17.5"/></svg>
+        </button>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;">
-        <button id="mobileThemeBtn" class="icon-btn" aria-label="Đổi giao diện sáng/tối" title="Sáng / Tối">◐</button>
-        <button id="mobileExamBtn" class="btn btn-primary btn-xs">Bốc đề</button>
+      <div class="topbar-title">
+        <span class="topbar-title-full">Ôn thi Hóa Môi trường Nước</span>
+        <span class="topbar-title-short">Hóa MT Nước</span>
+      </div>
+      <div class="topbar-right">
+        <button id="topbarThemeBtn" class="topbar-icon-btn" aria-label="Đổi giao diện sáng/tối" title="Sáng / Tối">◐</button>
+        <button id="topbarExamBtn" class="btn-topbar-exam">Bốc đề</button>
       </div>
     </header>
 
@@ -46,10 +48,11 @@
               </defs>
             </svg>
           </div>
-          <div>
+          <div style="min-width:0;flex:1;">
             <div class="brand-title">AquaChem Atlas</div>
             <div class="brand-sub">Hóa Môi Trường Nước · HMO3223</div>
           </div>
+          <button id="sidebarCloseBtn" class="sidebar-close-btn" aria-label="Đóng mục lục" title="Đóng mục lục">✕</button>
         </div>
 
         <div class="nav-group-title">HỌC TẬP</div>
@@ -200,9 +203,9 @@
       <!-- 2B. INTERACTIVE MIND MAPS -->
       <section id="view-mindmaps" class="view">
         <div class="page-header">
-          <div>
+          <div class="page-header-text">
             <h1>Sơ đồ tư duy tương tác (7 bản đồ)</h1>
-            <p class="muted">Quan sát bức tranh toàn cảnh từng chương. Bấm <strong>Thu gọn (tự ôn)</strong> hoặc nút tròn <code>−</code> để ẩn nhánh con, tự nhẩm kiến thức rồi mở kiểm tra; kéo chuột để di chuyển, cuộn để phóng to/thu nhỏ.</p>
+            <p class="muted">Quan sát bức tranh toàn cảnh từng chương. Bấm <strong>Thu gọn (tự ôn)</strong> hoặc nút tròn <code>−</code> để ẩn nhánh con; kéo để di chuyển, cuộn chuột hoặc chụm 2 ngón tay để phóng to/thu nhỏ.</p>
           </div>
         </div>
         <div class="pill-bar" id="mmTabs"></div>
